@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sequence Annotation Pipeline</title>
+<meta name="claude:search" content="A six-step bioinformatics pipeline for a gene or protein sequence. Paste FASTA, check quality, filter, run BLAST at NCBI, upload the hit table and get a functional annotation report. Includes a matching Biopython script.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbfbfd;--card:#fff;--ink:#1d1e33;--mute:#5d5f7a;--line:#d9dae8;--main:#4b4e85;--on:#fff;--hi:#b9791a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15162a;--card:#1e2038;--ink:#ecedf8;--mute:#aaacc8;--line:#373a5c;--main:#a9acee;--on:#15162a;--hi:#e6ab4d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#15162a;--card:#1e2038;--ink:#ecedf8;--mute:#aaacc8;--line:#373a5c;--main:#a9acee;--on:#15162a;--hi:#e6ab4d;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:780px;margin:auto;padding:28px 18px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px;color:var(--main)}
+h2{font-size:1.15rem;margin:0 0 10px}
+p{margin:8px 0;color:var(--mute)}
+ol{list-style:none;padding:0;margin:26px 0;counter-reset:s}
+li{counter-increment:s;position:relative;padding:0 0 22px 46px}
+li:before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--main);color:var(--on);display:grid;place-items:center;font-weight:600}
+li:after{content:"";position:absolute;left:14px;top:34px;bottom:4px;border-left:2px solid var(--line)}
+li:last-child:after{display:none}
+fieldset{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:16px;margin:0;min-width:0}
+fieldset:disabled{opacity:.45}
+textarea,input,pre{font:13px/1.5 "IBM Plex Mono",monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;max-width:100%}
+textarea{width:100%}input[type=number],input.n{width:80px}
+button,a.b{font:600 14px "IBM Plex Sans",system-ui,sans-serif;background:var(--main);color:var(--on);border:0;border-radius:6px;padding:9px 14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}
+button.q{background:none;color:var(--main);border:1px solid var(--main)}
+a{color:var(--main)}:focus-visible{outline:3px solid var(--hi)}
+.x{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.strip{font:13px "IBM Plex Mono",monospace;word-break:break-all;margin:4px 0 12px}
+.a{color:#2e9e5b}.c{color:#3b82d6}.g{color:var(--hi)}.t{color:#d9534f}
+.warn{color:var(--hi);font-weight:600}
+pre{overflow:auto;white-space:pre}details{margin-top:8px}summary{cursor:pointer;font-weight:600}
+</style></head><body><main>
+<h1>Sequence Annotation Pipeline</h1>
+<p>Identify a gene or protein and predict its function. Each step unlocks the next.</p>
+<ol>
+<li><fieldset id="s1"><h2>Sequence retrieval</h2>
+<p>Paste FASTA or open a file. To find a record, search <a href="https://www.ncbi.nlm.nih.gov/protein/" target="_blank" rel="noopener">NCBI Protein</a> or <a href="https://www.ncbi.nlm.nih.gov/nuccore/" target="_blank" rel="noopener">Nucleotide</a>.</p>
+<textarea id="seq" rows="6" placeholder=">my_sequence&#10;MKT..." aria-label="FASTA sequence"></textarea>
+<input type="file" id="fa" accept=".fa,.fasta,.txt" aria-label="Open FASTA file"><br>
+<button id="go1">Check quality</button><button class="q" id="ex">Load example</button></fieldset></li>
+<li><fieldset id="s2" disabled><h2>Sequence quality analysis</h2><div id="qc"></div></fieldset></li>
+<li><fieldset id="s3" disabled><h2>Filtering and validation</h2>
+<label>Minimum length <input type="number" id="minl" value="50"></label>
+<label>Maximum ambiguous % <input type="number" id="maxa" value="5"></label><br>
+<button id="go3">Filter sequences</button><div id="pass"></div></fieldset></li>
+<li><fieldset id="s4" disabled><h2>Homology search (BLAST)</h2><div id="blast"></div>
+<p>When BLAST finishes, stay on the Descriptions tab, choose <b>Download → Descriptions Table (CSV)</b>, then open that file here.</p>
+<input type="file" id="csv" accept=".csv" aria-label="Open BLAST results CSV">
+<button class="q" id="demo" hidden>Use demo results</button><div id="err" class="warn"></div></fieldset></li>
+<li><fieldset id="s5" disabled><h2>Functional annotation</h2>
+<label>Max E-value <input class="n" id="emax" value="1e-5"></label>
+<label>Min identity % <input type="number" id="idmin" value="30"></label>
+<label>Min coverage % <input type="number" id="cov" value="50"></label>
+<div id="ann"></div><button id="go5">Write interpretation</button></fieldset></li>
+<li><fieldset id="s6" disabled><h2>Biological interpretation</h2>
+<textarea id="rep" rows="14" readonly aria-label="Report"></textarea><button id="cp">Copy report</button></fieldset></li>
+</ol>
+<details><summary>Biopython script for steps 1 to 4</summary>
+<p>Run it on your computer. It saves hits.csv, which you can open in step 4.</p>
+<button class="q" id="cps">Copy script</button>
+<pre id="py">from Bio import Entrez, SeqIO, Blast
+import csv
+
+Entrez.email = Blast.email = "you@example.com"  # use yours
+
+# 1. Retrieval
+with Entrez.efetch(db="protein", id="P01308",
+                   rettype="fasta", retmode="text") as h:
+    rec = SeqIO.read(h, "fasta")
+
+# 2-3. Quality and validation
+seq = str(rec.seq).upper()
+is_dna = set(seq) <= set("ACGTN")
+amb = 100 * seq.count("N" if is_dna else "X") / len(seq)
+if len(seq) < 50 or amb > 5:
+    raise SystemExit("Sequence failed quality check")
+
+# 4. BLAST (may take several minutes)
+program = "blastx" if is_dna else "blastp"
+result = Blast.read(Blast.qblast(program, "swissprot", seq,
+                                 hitlist_size=20))
+
+with open("hits.csv", "w", newline="") as f:
+    w = csv.writer(f)
+    w.writerow(["Description", "Max Score", "Query Cover",
+                "E value", "Per. ident", "Accession"])
+    for hit in result:
+        hsp = hit[0]
+        a, q = hsp.annotations, hsp.coordinates[1]
+        w.writerow([hit.target.description, a["bit score"],
+                    100 * (q.max() - q.min()) / len(seq), a["evalue"],
+                    100 * a["identity"] / hsp.length, hit.target.id])</pre></details>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const INS='MALWMRLLPLLALLALWGPDPAAAFVNQHLCGSHLVEALYLVCGERGFFYTPKTRREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN';
+const AA='FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG';
+let recs=[],sel,hits=[],kept=[],isDemo=false,best;
+function lock(n){for(let i=n;i<7;i++)$('s'+i).disabled=true;if(n<=5){$('ann').innerHTML='';$('csv').value=''}$('rep').value='';if(n<=2)$('qc').innerHTML='';if(n<=3)$('pass').innerHTML='';if(n<=4){$('blast').innerHTML='';$('err').textContent='';$('demo').hidden=true}}
+function open_(n){$('s'+n).disabled=false;$('s'+n).scrollIntoView({behavior:'smooth',block:'nearest'})}
+function orf(s){const rc=[...s].reverse().map(c=>({A:'T',T:'A',G:'C',C:'G'}[c]||'N')).join('');let top='';for(const q of[s,rc])for(let f=0;f<3;f++){let p='';for(let i=f;i+3<=q.length;i+=3){const[a,b,c]=[0,1,2].map(k=>'TCAG'.indexOf(q[i+k]));p+=a<0||b<0||c<0?'X':AA[16*a+4*b+c]}for(const x of p.split('*')){const m=x.indexOf('M');if(m>=0&&x.length-m>top.length)top=x.slice(m)}}return top}
+const count=(s,r)=>(s.match(r)||[]).length;
+function strip(r){const m=r.dna?{a:'A',c:'C',g:'G',t:'TU'}:{a:'AVILMFWC',c:'KRH',t:'DE',g:'STNQYGP'};return[...r.seq.slice(0,120)].map(x=>`<span class="${Object.keys(m).find(k=>m[k].includes(x))||''}">${esc(x)}</span>`).join('')+(r.seq.length>120?'…':'')}
+$('go1').onclick=()=>{lock(2);let t=$('seq').value.trim();if(!t)return $('seq').focus();if(t[0]!='>')t='>query\n'+t;
+recs=t.split(/^>/m).filter(Boolean).map(b=>{const[h,...l]=b.split('\n');return{id:h.trim()||'query',seq:l.join('').replace(/[\s\d]/g,'').toUpperCase()}}).filter(r=>r.seq);
+for(const r of recs){const s=r.seq,n=s.length;r.dna=count(s,/[ACGTUN]/g)/n>=.9;r.bad=s.replace(r.dna?/[ACGTURYSWKMBDHVN]/g:/[ACDEFGHIKLMNPQRSTVWYBXZUO*]/g,'').length;r.amb=count(s,r.dna?/[^ACGTU]/g:/[XBZ]/g)/n*100;r.info=`${r.dna?'Nucleotide':'Protein'}, ${n} ${r.dna?'nt':'aa'}, ${r.amb.toFixed(1)}% ambiguous`+(r.dna?`, GC ${(count(s,/[GC]/g)/n*100).toFixed(1)}%, longest ORF ${orf(s.replace(/U/g,'T')).length} aa`:'')+(r.bad?`, ${r.bad} invalid characters`:'')}
+$('qc').innerHTML=recs.map(r=>`<b>${esc(r.id)}</b><p>${r.info}</p><div class="strip">${strip(r)}</div>`).join('')||'<p class="warn">No sequence found. Add residues under the header.</p>';if(recs.length){open_(2);$('s3').disabled=false}};
+$('go3').onclick=()=>{lock(4);$('pass').innerHTML=recs.map((r,i)=>{const why=[r.seq.length<+$('minl').value&&'too short',r.amb>+$('maxa').value&&'too many ambiguous residues',r.bad&&'invalid characters'].filter(Boolean);return why.length?`<p class="warn">✗ ${esc(r.id)}: ${why.join(', ')}</p>`:`<p><button data-i="${i}">Search with ${esc(r.id)}</button></p>`}).join('')};
+$('pass').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;lock(4);sel=recs[i];const p=sel.dna?'blastx':'blastp',long=sel.seq.length>5000;
+$('blast').innerHTML=`<p>Use <b>${p}</b> against <b>Swiss-Prot</b>, a manually reviewed protein database.</p><a class="b" target="_blank" rel="noopener" href="https://blast.ncbi.nlm.nih.gov/Blast.cgi?PROGRAM=${p}&PAGE_TYPE=BlastSearch&DATABASE=swissprot${long?'':'&QUERY='+encodeURIComponent(sel.seq)}">Open NCBI BLAST</a><button class="q" id="cq">Copy sequence</button>`;
+$('cq').onclick=ev=>copy(sel.seq,ev.target);$('demo').hidden=sel.seq!==INS;open_(4)};
+function load(text,demo){lock(5);isDemo=demo;hits=Papa.parse(text.trim(),{header:true,skipEmptyLines:true}).data.map(x=>{let a=[x.Accession||'',...(x.__parsed_extra||[])].join(',');const m=a.match(/([\w.|]+)"*\)\s*"*$/);if(m)a=m[1];const p=a.split('|');return{d:x.Description,org:x['Scientific Name']||((x.Description||'').match(/\[([^\]]+)\]/)||[])[1]||'organism not listed',score:parseFloat(x['Max Score'])||1,cov:parseFloat(x['Query Cover']),e:parseFloat(x['E value']),id:parseFloat(x['Per. ident']),acc:p[1]||p[0]}}).filter(h=>h.d&&![h.e,h.id,h.cov].some(isNaN));
+$('err').textContent=hits.length?'':'No hits read. Open the CSV with Description, Query Cover, E value and Per. ident columns.';if(hits.length){open_(5);annotate()}}
+const name=d=>d.replace(/^RecName: Full=/,'').split(/;| \[|\{|, partial| precursor| preproprotein/i)[0].trim();
+const cats=[[/uncharacteri|hypothetical|unknown/i,'Uncharacterized'],[/kinase/i,'Kinase (signaling)'],[/receptor/i,'Receptor'],[/transport|channel|permease/i,'Transport'],[/insulin|hormone|growth factor/i,'Hormone or signaling'],[/transcription|zinc finger|dna.binding/i,'Gene regulation'],[/actin|tubulin|collagen|keratin/i,'Structural'],[/ase\b/i,'Enzyme']];
+function annotate(){$('s6').disabled=true;$('rep').value='';kept=hits.filter(h=>h.e<=+$('emax').value&&h.id>=+$('idmin').value&&h.cov>=+$('cov').value).sort((a,b)=>b.score-a.score);
+const sum={};let all=0;for(const h of kept){const k=name(h.d).toLowerCase();sum[k]=(sum[k]||0)+h.score;all+=h.score}
+const k=Object.keys(sum).sort((a,b)=>sum[b]-sum[a])[0];
+if(!k){best=null;$('ann').innerHTML='<p class="warn">No hits pass these thresholds.</p>';return}
+const h=kept.find(x=>name(x.d).toLowerCase()==k),share=sum[k]/all,cat=(cats.find(c=>c[0].test(k))||[0,'Not classified'])[1],conf=h.id>=60&&h.cov>=80&&h.e<=1e-30&&share>=.6&&cat!='Uncharacterized'?'High':h.id>=35&&h.cov>=60?'Moderate':'Low';
+best={h,n:name(h.d),share,cat,conf};
+$('ann').innerHTML=(isDemo?'<p class="warn">Demo values for practice, not a real BLAST run.</p>':'')+`<p><b>${esc(best.n)}</b>: ${cat}. ${conf} confidence.</p><div class="x"><table><tr><th>Hit</th><th>Identity</th><th>Cover</th><th>E-value</th></tr>${kept.slice(0,10).map(x=>`<tr><td><a target="_blank" rel="noopener" href="https://www.uniprot.org/uniprotkb?query=${encodeURIComponent(x.acc.split('.')[0])}">${esc(x.acc)}</a> ${esc(name(x.d))}, <i>${esc(x.org)}</i></td><td>${x.id.toFixed(1)}%</td><td>${x.cov.toFixed(0)}%</td><td>${x.e.toExponential(1)}</td></tr>`).join('')}</table></div>`}
+for(const i of['emax','idmin','cov'])$(i).oninput=annotate;
+$('go5').onclick=()=>{const b=best,head=(isDemo?'DEMO DATA, NOT A REAL BLAST RUN\n\n':'')+`Query: ${sel.id}\n${sel.info}\nHits passing: ${kept.length} of ${hits.length} (E ≤ ${$('emax').value}, identity ≥ ${$('idmin').value}%, coverage ≥ ${$('cov').value}%)\n\n`;
+$('rep').value=head+(b?`Best supported hit: ${b.n} (${b.h.org}, ${b.h.acc})\nIdentity ${b.h.id.toFixed(1)}%, coverage ${b.h.cov.toFixed(0)}%, E-value ${b.h.e.toExponential(1)}\nFunctional category (from the name): ${b.cat}\nConfidence: ${b.conf}; this name holds ${(b.share*100).toFixed(0)}% of the total bit score\n\nInterpretation: The query is a probable homolog of ${b.n} and may share its function.\n`:'Interpretation: No reliable homolog was found, so the function remains unassigned.\n')+'\nLimitation: Sequence similarity suggests function but does not prove it. Check conserved domains (InterPro) and confirm experimentally.';open_(6)};
+function copy(t,btn){const ok=()=>btn.textContent='Copied',no=()=>{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();if(document.execCommand('copy'))ok();a.remove()};navigator.clipboard?navigator.clipboard.writeText(t).then(ok,no):no()}
+$('cp').onclick=e=>copy($('rep').value,e.target);$('cps').onclick=e=>copy($('py').textContent,e.target);
+$('seq').oninput=()=>lock(2);$('minl').oninput=$('maxa').oninput=()=>lock(4);
+$('fa').onchange=async e=>{if(e.target.files[0]){$('seq').value=await e.target.files[0].text();lock(2)}};
+$('csv').onchange=async e=>{const f=e.target.files[0];if(f)load(await f.text(),false)};
+$('ex').onclick=()=>{$('seq').value='>human_preproinsulin\n'+INS+'\n>poor_read\nACGTNNNNNNNNACGT';lock(2)};
+$('demo').onclick=()=>load(`Description,Scientific Name,Max Score,Query Cover,E value,Per. ident,Accession
+Insulin,Homo sapiens,225,100%,3e-75,100,P01308.1
+Insulin,Pan troglodytes,220,100%,4e-73,98.2,P30410.1
+Insulin,Sus scrofa,180,100%,2e-57,84,P01315.2`,true);
+</script></body></html>
